@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}排盘算命 — 传统子平术{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<!-- 输入表单 -->
+<div class="card" id="form-card">
+    <h2 style="color:var(--accent);margin-bottom:1.5rem;">📅 请输入生辰信息</h2>
+    <form id="fortune-form">
+        <div class="form-group">
+            <label>性别</label>
+            <select name="gender" required>
+                <option value="">请选择</option>
+                <option value="男">男 (乾造)</option>
+                <option value="女">女 (坤造)</option>
+            </select>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>公历出生日期</label>
+                <input type="date" name="birth_date" required>
+            </div>
+            <div class="form-group">
+                <label>具体出生时间</label>
+                <input type="time" name="birth_time" required id="birth-time-input"
+                       onchange="updateShichen()">
+                <small style="color:var(--text-light);" id="shichen-display"></small>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>出生地</label>
+            <input type="text" name="birthplace" required
+                   placeholder="例如：广东省广州市">
+        </div>
+
+        <div class="form-group">
+            <label>重点关注领域</label>
+            <select name="focus_area">
+                <option value="综合">综合（全面分析）</option>
+                <option value="事业">事业财运</option>
+                <option value="姻缘">婚姻感情</option>
+                <option value="健康">身体健康</option>
+                <option value="流年">流年运势</option>
+            </select>
+        </div>
+
+        <div style="text-align:center;margin-top:1.5rem;">
+            <button type="submit" class="btn btn-primary" id="submit-btn">
+                🔮 开始排盘算命
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- 结果区 -->
+<div id="result-area">
+    <div class="card" id="loading-card" style="text-align:center;display:none;">
+        <div class="spinner"></div>
+        <p style="color:var(--text-light);">命盘推演中，请稍候...</p>
+    </div>
+    <div class="card" id="result-card" style="display:none;">
+        <h2 style="color:var(--accent);margin-bottom:1rem;">📜 命理分析报告</h2>
+        <div class="result-content" id="result-content"></div>
+        <div id="result-actions" style="display:none;text-align:center;margin-top:1.5rem;">
+            <a href="/history" class="btn btn-outline btn-sm">📋 查看历史记录</a>
+            <button onclick="copyResult()" class="btn btn-outline btn-sm">📄 复制报告</button>
+        </div>
+    </div>
+    <div class="card" id="error-card" style="display:none;">
+        <div class="error-msg" id="error-msg"></div>
+    </div>
+</div>
+
+<script>
+// 时辰换算
+const SHICHEN = {
+    0:"子", 1:"丑",2:"丑", 3:"寅",4:"寅", 5:"卯",6:"卯",
+    7:"辰",8:"辰", 9:"巳",10:"巳", 11:"午",12:"午",
+    13:"未",14:"未", 15:"申",16:"申", 17:"酉",18:"酉",
+    19:"戌",20:"戌", 21:"亥",22:"亥", 23:"子"
+};
+function updateShichen() {
+    const t = document.getElementById('birth-time-input').value;
+    const display = document.getElementById('shichen-display');
+    if (t) {
+        const h = parseInt(t.split(':')[0]);
+        display.textContent = '对应十二时辰：' + (SHICHEN[h] || '子') + '时';
+    } else {
+        display.textContent = '';
+    }
+}
+
+// 表单提交
+document.getElementById('fortune-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    // 隐藏表单卡片
+    document.getElementById('form-card').style.display = 'none';
+
+    // 显示结果区
+    const resultArea = document.getElementById('result-area');
+    resultArea.classList.add('active');
+
+    // 显示加载动画
+    document.getElementById('loading-card').style.display = 'block';
+    document.getElementById('result-card').style.display = 'none';
+    document.getElementById('error-card').style.display = 'none';
+    document.getElementById('result-actions').style.display = 'none';
+
+    const formData = new FormData(e.target);
+    const resultContent = document.getElementById('result-content');
+    resultContent.innerHTML = '';
+
+    let fullText = '';
+
+    try {
+        const response = await fetch('/calculate', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error('服务器返回错误: ' + response.status);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop(); // 保留未完成的行
+
+            for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                try {
+                    const data = JSON.parse(line.slice(6));
+
+                    if (data.type === 'chunk') {
+                        // 收到第一段内容时隐藏 loading
+                        if (fullText === '') {
+                            document.getElementById('loading-card').style.display = 'none';
+                            document.getElementById('result-card').style.display = 'block';
+                        }
+                        fullText += data.content;
+                        // 使用 marked 渲染 Markdown
+                        resultContent.innerHTML = marked.parse(fullText);
+                        // 滚动到底部
+                        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+                    } else if (data.type === 'done') {
+                        document.getElementById('result-actions').style.display = 'block';
+                    } else if (data.type === 'error') {
+                        document.getElementById('loading-card').style.display = 'none';
+                        document.getElementById('error-card').style.display = 'block';
+                        document.getElementById('error-msg').textContent = data.content;
+                    }
+                } catch (parseErr) {
+                    // 忽略 JSON 解析错误
+                }
+            }
+        }
+    } catch (err) {
+        document.getElementById('loading-card').style.display = 'none';
+        document.getElementById('error-card').style.display = 'block';
+        document.getElementById('error-msg').textContent = '请求失败: ' + err.message;
+    }
+});
+
+function copyResult() {
+    const content = document.getElementById('result-content').innerText;
+    navigator.clipboard.writeText(content).then(() => {
+        alert('报告已复制到剪贴板');
+    }).catch(() => {
+        alert('复制失败，请手动选择文本复制');
+    });
+}
+</script>
+
+{% endblock %}

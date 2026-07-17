@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}传统子平术命理分析{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header>
+        <h1>🔮 传统子平术命理分析</h1>
+        <p>渊海子平 · 三命通会 · 穷通宝鉴 · 子平真诠 · 滴天髓阐微</p>
+        <nav>
+            <a href="/">📝 排盘算命</a>
+            <a href="/history">📋 历史记录</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer>
+        <p>本内容仅传统国学文化研究参考，不构成人生决策唯一依据。</p>
+    </footer>
+</body>
+</html>

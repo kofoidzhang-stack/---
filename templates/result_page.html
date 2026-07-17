@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ record.gender }} · {{ record.birth_date }} · 命理分析报告{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+        <div>
+            <h2 style="color:var(--accent);margin:0;">📜 命理分析报告</h2>
+            <p style="color:var(--text-light);font-size:0.85rem;margin-top:0.3rem;">
+                {{ record.gender }} · {{ record.birth_date.strftime('%Y-%m-%d') }} · {{ record.birth_time }} ({{ record.birth_hour_cn }}时) · {{ record.birthplace }}
+                {% if record.focus_area != '综合' %} | 重点关注: {{ record.focus_area }}{% endif %}
+                <br>生成时间: {{ record.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+            </p>
+        </div>
+        <div style="display:flex;gap:0.5rem;">
+            <a href="/history" class="btn btn-outline btn-sm">← 返回列表</a>
+            <button onclick="copyResult()" class="btn btn-outline btn-sm">📄 复制报告</button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="result-content" id="result-content"></div>
+</div>
+
+<script>
+document.getElementById('result-content').innerHTML = marked.parse({{ record.result | tojson }});
+
+function copyResult() {
+    const content = document.getElementById('result-content').innerText;
+    navigator.clipboard.writeText(content).then(() => {
+        alert('报告已复制到剪贴板');
+    }).catch(() => {
+        alert('复制失败，请手动选择文本复制');
+    });
+}
+</script>
+
+{% endblock %}

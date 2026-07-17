@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}历史记录{% endblock %}
+
+{% block content %}
+
+<div class="card">
+    <h2 style="color:var(--accent);margin-bottom:1rem;">📋 算命历史记录</h2>
+
+    {% if records %}
+        {% for r in records %}
+        <div class="record-item">
+            <div class="record-info">
+                <strong>
+                    {{ r.gender }} · {{ r.birth_date.strftime('%Y-%m-%d') }} · {{ r.birth_hour_cn }}时
+                </strong>
+                <span class="meta">
+                    | {{ r.birthplace }} | {{ r.focus_area }}
+                </span>
+                <br>
+                <span style="font-size:0.8rem;color:var(--text-light);">
+                    {{ r.created_at.strftime('%Y-%m-%d %H:%M') }}
+                </span>
+            </div>
+            <div class="record-actions">
+                <a href="/history/{{ r.id }}" class="btn btn-outline btn-sm">查看</a>
+                <form method="POST" action="/history/{{ r.id }}/delete"
+                      onsubmit="return confirm('确定删除这条记录吗？')"
+                      style="display:inline;">
+                    <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <p style="color:var(--text-light);text-align:center;padding:2rem;">
+            暂无记录，<a href="/">去排盘算命</a>
+        </p>
+    {% endif %}
+</div>
+
+{% endblock %}
